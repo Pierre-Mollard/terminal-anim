@@ -385,6 +385,7 @@ static inline size_t grid_index(int x, int y, int w) {
   return (size_t)y * (size_t)w + (size_t)x;
 }
 
+// TODO: fix perfo issue
 void tau_put_box_grid(tau_ctx *ctx, tau_box *boxes, size_t amount) {
 
   // draw shadows before

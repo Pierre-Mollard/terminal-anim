@@ -1,12 +1,19 @@
 cmake_minimum_required(VERSION 3.28.3)
 
-project(TerminalAnim)
+project(TerminalAnim
+  VERSION 0.0.1
+  LANGUAGES C
+)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 add_library(TAlib)
 target_compile_options(TAlib PRIVATE -Wall)
 target_link_libraries(TAlib PRIVATE m)
+set_target_properties(TAlib PROPERTIES
+  VERSION ${PROJECT_VERSION}
+  SOVERSION ${PROJECT_VERSION_MAJOR}
+)
 target_sources(TAlib
   PRIVATE
     src/main.c
