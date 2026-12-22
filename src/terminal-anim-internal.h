@@ -2,11 +2,19 @@
 #define TERMINAL_ANIM_LIB_H_INTERNAL
 
 #include "terminal-anim.h"
+#include <signal.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <termios.h>
 
-#define BYTES_PER_PIXEL 32
+// Worst case sizes of what is written in output_buffer
+// Per cell: 13 attributes off + 13 on (5 bytes each), fg + bg colors (36 bytes)
+// and an utf8 symbol (4 bytes) = 170, rounded up
+#define MAX_BYTES_PER_CELL 192
+// Per row: cursor move "ESC[row;colH" or new line
+#define MAX_BYTES_PER_ROW 32
+// Per frame: sync begin/end, cursor home and final '\0'
+#define MAX_BYTES_PER_FRAME 64
 #define TERM_ASPECT_RATIO 2.0
 #define MAX_INPUT_NB 255
 #define MAX_EVENT_NB 255
@@ -30,11 +38,12 @@ typedef struct {
 
 typedef struct {
   int stdin_fd;
-  int stdin_flags_init;
   bool is_input_tracking_on;
   bool is_motion_tracking_on;
   bool is_resize_tracking_on;
   bool is_resize_tracking_with_signal;
+  bool is_winch_handler_set;
+  struct sigaction winch_action_init;
   tau_input_fifo in_fifo;
   tau_event_fifo evt_fifo;
 } tau_input_state;
@@ -43,14 +52,22 @@ struct tau_ctx {
   int id;
   struct tau_cell *front_buffer;
   struct tau_cell *back_buffer;
+  // false when the screen may not match front_buffer: redraw everything
+  bool is_front_valid;
   size_t nb_cols;
   size_t nb_rows;
   size_t nb_cells;
   size_t output_capacity;
   char *output_buffer;
-  struct termios termios_conf_init;
+  struct termios termios_conf_init; // from the user, restored when leaving
+  struct termios termios_conf_tau;  // while drawing
   tau_input_state input_state;
 };
+
+// Set by a signal handler when the screen content was lost (after Ctrl-Z)
+extern volatile sig_atomic_t tau_g_redraw_needed;
+// Set by a signal handler when the terminal size may have changed
+extern volatile sig_atomic_t tau_g_resize_pending;
 
 static inline size_t fifo_next(size_t i, size_t cap) { return (i + 1) % cap; }
 

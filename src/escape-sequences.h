@@ -2,6 +2,8 @@
 #define TERMINAL_ANIM_LIB_H
 
 #include "terminal-anim.h"
+#include <errno.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -25,8 +27,8 @@
 #define CLEAR_SCREEN CSI "2J"
 #define CLEAR_ALL CLEAR_SCREEN CURSOR_HOME
 
-#define SYNC_BEGIN CSI "2026h"
-#define SYNC_END CSI "2026l"
+#define SYNC_BEGIN CSI "?2026h"
+#define SYNC_END CSI "?2026l"
 
 // Colors
 // Note: _RGB means formatted
@@ -83,55 +85,86 @@
 #define INPUT_SGR_EXTENDED_ON CSI "?1006h"
 #define INPUT_SGR_EXTENDED_OFF CSI "?1006l"
 
-static inline void write_in_term(const char *seq) {
-  write(STDOUT_FILENO, seq, strlen(seq));
+// write() can send only a part of the bytes, or be interrupted by a signal.
+// Returns 0 when everything is sent, -1 on error.
+// NOTE: also used in a signal handler, only call async-signal-safe functions
+static inline int write_all(const char *bytes, size_t len) {
+  while (len > 0) {
+    ssize_t written = write(STDOUT_FILENO, bytes, len);
+    if (written >= 0) {
+      bytes += written;
+      len -= (size_t)written;
+    } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+      // stdout can be non blocking if the parent process made it so: wait
+      struct pollfd out = {.fd = STDOUT_FILENO, .events = POLLOUT};
+      if (poll(&out, 1, -1) == -1 && errno != EINTR)
+        return -1;
+    } else if (errno != EINTR) {
+      return -1;
+    }
+  }
+  return 0;
 }
 
-static inline void write_in_buffer_char(char **buffer_cursor, const char seq) {
-  **buffer_cursor = seq;
-  (*buffer_cursor)++;
-  **buffer_cursor = '\0';
+static inline int write_in_term(const char *seq) {
+  return write_all(seq, strlen(seq));
 }
 
-static inline void write_in_buffer(char **buffer_cursor, const char *seq) {
-  size_t len = strlen(seq);
-  memcpy(*buffer_cursor, seq, len);
-  *buffer_cursor += len;
-  **buffer_cursor = '\0';
+// Bounded writer: a sequence that does not fit is dropped entirely, it never
+// writes past the end (and never leaves half of an escape sequence)
+typedef struct {
+  char *start;
+  size_t len;
+  size_t capacity;
+} tau_writer;
+
+static inline void write_in_buffer_bytes(tau_writer *writer, const char *bytes,
+                                         size_t len) {
+  if (len > writer->capacity - writer->len)
+    return;
+  memcpy(writer->start + writer->len, bytes, len);
+  writer->len += len;
 }
 
-static inline void write_in_buffer_f(char **buffer_cursor, const char *format,
+static inline void write_in_buffer(tau_writer *writer, const char *seq) {
+  write_in_buffer_bytes(writer, seq, strlen(seq));
+}
+
+static inline void write_in_buffer_f(tau_writer *writer, const char *format,
                                      ...) {
+  size_t available = writer->capacity - writer->len;
 
   va_list args;
   va_start(args, format);
 
-  int len = vsprintf(*buffer_cursor, format, args);
+  int len = vsnprintf(writer->start + writer->len, available, format, args);
 
   va_end(args);
 
-  *buffer_cursor += len;
+  // vsnprintf returns the length it needed, not what it wrote
+  if (len < 0 || (size_t)len >= available)
+    return;
+  writer->len += (size_t)len;
 }
 
-static inline void write_in_buffer_move(char **buffer_cursor, int row,
-                                        int col) {
-  write_in_buffer_f(buffer_cursor, CURSOR_TO_F, row, col);
+static inline void write_in_buffer_move(tau_writer *writer, int row, int col) {
+  write_in_buffer_f(writer, CURSOR_TO_F, row, col);
 }
 
-static inline void write_in_buffer_fg_color(char **buffer_cursor,
+static inline void write_in_buffer_fg_color(tau_writer *writer,
                                             tau_rgb color) {
-  write_in_buffer_f(buffer_cursor, SGR_FG_RGB, color.r, color.g, color.b);
+  write_in_buffer_f(writer, SGR_FG_RGB, color.r, color.g, color.b);
 }
 
-static inline void write_in_buffer_bg_color(char **buffer_cursor,
+static inline void write_in_buffer_bg_color(tau_writer *writer,
                                             tau_rgb color) {
-  write_in_buffer_f(buffer_cursor, SGR_BG_RGB, color.r, color.g, color.b);
+  write_in_buffer_f(writer, SGR_BG_RGB, color.r, color.g, color.b);
 }
 
-static inline void write_in_buffer_colors(char **buffer_cursor,
-                                          tau_rgb fg_color, tau_rgb bg_color) {
-  write_in_buffer_f(buffer_cursor, SGR_FG_BG_RGB, fg_color.r, fg_color.g,
-                    fg_color.b, bg_color.r, bg_color.g, bg_color.b);
+static inline void write_in_buffer_colors(tau_writer *writer, tau_rgb fg_color,
+                                          tau_rgb bg_color) {
+  write_in_buffer_f(writer, SGR_FG_BG_RGB, fg_color.r, fg_color.g, fg_color.b,
+                    bg_color.r, bg_color.g, bg_color.b);
 }
 
 #endif

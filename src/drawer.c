@@ -10,6 +10,9 @@
 #include <string.h>
 
 void tau_clear(tau_ctx *ctx) {
+  if (!ctx)
+    return;
+
   for (size_t i = 0; i < ctx->nb_cells; i++) {
     ctx->back_buffer[i].symbol = ' ';
     ctx->back_buffer[i].style.fg.r = 255;
@@ -40,6 +43,8 @@ void tau_put_char(tau_ctx *ctx, uint32_t symbol, int x, int y,
 
 void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
                               uint32_t symbol, tau_style style) {
+  if (!ctx)
+    return;
 
   int screen_width, screen_height;
   screen_height = ctx->nb_rows;
@@ -50,19 +55,14 @@ void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
   int start_x = (x < 0) ? 0 : x;
   int start_y = (y < 0) ? 0 : y;
 
-  int end_x = start_x + width;
-  int end_y = start_y + height;
-
-  if (end_x > screen_width)
-    end_x = screen_width;
-  if (end_y > screen_height)
-    end_y = screen_height;
-
-  int draw_w = end_x - start_x;
-  int draw_h = end_y - start_y;
-
-  if (draw_w <= 0 || draw_h <= 0)
+  if (width <= 0 || height <= 0)
     return;
+
+  // compare with the space left: start + size could overflow
+  int end_x =
+      (width > screen_width - start_x) ? screen_width : start_x + width;
+  int end_y =
+      (height > screen_height - start_y) ? screen_height : start_y + height;
 
   for (int i = start_x; i < end_x; i++) {
     for (int j = start_y; j < end_y; j++) {
@@ -73,6 +73,8 @@ void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
 
 void tau_put_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
                        uint32_t symbol, tau_style style) {
+  if (!ctx)
+    return;
 
   int screen_width, screen_height;
   screen_height = ctx->nb_rows;
@@ -83,19 +85,14 @@ void tau_put_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
   int start_x = (x < 0) ? 0 : x;
   int start_y = (y < 0) ? 0 : y;
 
-  int end_x = start_x + width;
-  int end_y = start_y + height;
-
-  if (end_x > screen_width)
-    end_x = screen_width;
-  if (end_y > screen_height)
-    end_y = screen_height;
-
-  int draw_w = end_x - start_x;
-  int draw_h = end_y - start_y;
-
-  if (draw_w <= 0 || draw_h <= 0)
+  if (width <= 0 || height <= 0)
     return;
+
+  // compare with the space left: start + size could overflow
+  int end_x =
+      (width > screen_width - start_x) ? screen_width : start_x + width;
+  int end_y =
+      (height > screen_height - start_y) ? screen_height : start_y + height;
 
   for (int i = start_x; i < end_x; i++) {
     for (int j = start_y; j < end_y; j++) {
@@ -370,13 +367,16 @@ void tau_put_str(tau_ctx *ctx, char *str, size_t size, int x, int y,
 }
 
 void tau_fill(tau_ctx *ctx, uint32_t symbol, tau_style style) {
+  if (!ctx)
+    return;
+
   for (size_t i = 0; i < ctx->nb_cells; i++) {
     ctx->back_buffer[i].symbol = symbol;
     ctx->back_buffer[i].style = style;
   }
 }
 
-void write_style_in_buffer(char **cursor, tau_style old, tau_style new) {
+void write_style_in_buffer(tau_writer *cursor, tau_style old, tau_style new) {
 
   bool font_style_differs = new.attrs != old.attrs;
   uint32_t added_styles = new.attrs & ~old.attrs;
@@ -493,7 +493,11 @@ void tau_draw_full(tau_ctx *ctx) {
   if (!ctx || !ctx->back_buffer || !ctx->output_buffer)
     return;
 
-  char *cursor = ctx->output_buffer;
+  // before drawing: if it is set again meanwhile, next draw will handle it
+  tau_g_redraw_needed = 0;
+
+  tau_writer cursor = {.start = ctx->output_buffer,
+                       .capacity = ctx->output_capacity};
 
   // start sync to reduce flickering
   write_in_buffer(&cursor, SYNC_BEGIN);
@@ -514,14 +518,11 @@ void tau_draw_full(tau_ctx *ctx) {
 
       char utf8[4];
       size_t symbol_len = utf8_encode(cell.symbol, utf8);
-      for (size_t i = 0; i < symbol_len; i++) {
-        *cursor++ = utf8[i];
-      }
+      write_in_buffer_bytes(&cursor, utf8, symbol_len);
     }
 
     if (y + 1 < ctx->nb_rows) {
-      *cursor++ = '\r';
-      *cursor++ = '\n';
+      write_in_buffer(&cursor, "\r\n");
     }
   }
 
@@ -529,8 +530,8 @@ void tau_draw_full(tau_ctx *ctx) {
   write_in_buffer(&cursor, SYNC_END);
 
   // DRAWS once ouput
-  size_t len = (size_t)(cursor - ctx->output_buffer);
-  write(STDOUT_FILENO, ctx->output_buffer, len);
+  size_t len = cursor.len;
+  ctx->is_front_valid = write_all(ctx->output_buffer, len) == 0;
 
   // UPDATES front buffer to be what is on screen
   memcpy(ctx->front_buffer, ctx->back_buffer,
@@ -544,7 +545,14 @@ void tau_draw_diff(tau_ctx *ctx) {
   if (!ctx || !ctx->front_buffer || !ctx->back_buffer || !ctx->output_buffer)
     return;
 
-  char *cursor = ctx->output_buffer;
+  // a difference has no meaning if we don't know what is on screen
+  if (!ctx->is_front_valid || tau_g_redraw_needed) {
+    tau_draw_full(ctx);
+    return;
+  }
+
+  tau_writer cursor = {.start = ctx->output_buffer,
+                       .capacity = ctx->output_capacity};
 
   // start sync to reduce flickering
   write_in_buffer(&cursor, SYNC_BEGIN);
@@ -585,9 +593,7 @@ void tau_draw_diff(tau_ctx *ctx) {
 
         char utf8[4];
         size_t symbol_len = utf8_encode(cell.symbol, utf8);
-        for (size_t i = 0; i < symbol_len; i++) {
-          *cursor++ = utf8[i];
-        }
+        write_in_buffer_bytes(&cursor, utf8, symbol_len);
       }
 
       // UPDATES front buffer to be what is on screen (with only the part that
@@ -601,10 +607,8 @@ void tau_draw_diff(tau_ctx *ctx) {
   write_in_buffer(&cursor, SYNC_END);
 
   // DRAWS differences found
-  size_t len = (size_t)(cursor - ctx->output_buffer);
-  if (len > 0) {
-    write(STDOUT_FILENO, ctx->output_buffer, len);
-  }
+  size_t len = cursor.len;
+  ctx->is_front_valid = write_all(ctx->output_buffer, len) == 0;
 }
 
 void tau_put_line(tau_ctx *ctx, int x0, int y0, int x1, int y1, uint32_t symbol,

@@ -384,68 +384,113 @@ static inline size_t grid_index(int x, int y, int w) {
   return (size_t)y * (size_t)w + (size_t)x;
 }
 
+struct box_content {
+  tau_box_style box_style;
+  tau_style style;
+};
+
+static inline bool is_box_empty(tau_box box) {
+  return box.width <= 0 || box.height <= 0;
+}
+
+// x and y are relative to the grid, cells outside of it are ignored
+static void set_grid_cell(struct box_content *grid, int grid_width,
+                          int grid_height, long long x, long long y,
+                          tau_box box) {
+  if (x < 0 || y < 0 || x >= grid_width || y >= grid_height)
+    return;
+
+  struct box_content *cell = &grid[grid_index((int)x, (int)y, grid_width)];
+  cell->box_style = box.box_style;
+  cell->style = box.style;
+}
+
 // TODO: fix perfo issue
 void tau_put_box_grid(tau_ctx *ctx, tau_box *boxes, size_t amount) {
+  if (!ctx || !boxes)
+    return;
 
   // draw shadows before
   for (size_t i = 0; i < amount; i++) {
     tau_box current_box = boxes[i];
-    if (current_box.has_shadow) {
+    if (current_box.has_shadow && !is_box_empty(current_box)) {
       draw_box_shadow(ctx, current_box);
     }
   }
 
   // building fast representation of box borders
-  int min_x = 0, min_y = 0;
-  int max_x = 0, max_y = 0;
+  // The grid never needs more than the screen, plus 1 cell on each side since
+  // borders on the screen edge look at their neighbors to join them.
+  // NOTE: long long because x + width could overflow an int
+  int nb_rows = 0, nb_cols = 0;
+  tau_get_terminal_info(ctx, &nb_rows, &nb_cols);
+  long long min_x = nb_cols + 1, min_y = nb_rows + 1;
+  long long max_x = -1, max_y = -1; // excluded
   for (size_t i = 0; i < amount; i++) {
     tau_box current_box = boxes[i];
-    if (current_box.x <= min_x)
+    if (is_box_empty(current_box))
+      continue;
+
+    long long end_x = (long long)current_box.x + current_box.width;
+    long long end_y = (long long)current_box.y + current_box.height;
+    if (current_box.x < min_x)
       min_x = current_box.x;
-    if (current_box.y <= min_y)
+    if (current_box.y < min_y)
       min_y = current_box.y;
-    if (current_box.x + current_box.width > max_x)
-      max_x = current_box.x + current_box.width;
-    if (current_box.y + current_box.height > max_y)
-      max_y = current_box.y + current_box.height;
+    if (end_x > max_x)
+      max_x = end_x;
+    if (end_y > max_y)
+      max_y = end_y;
   }
-  int effective_width = max_x - min_x;
-  int effective_height = max_y - min_y;
-  size_t total_size = effective_width * effective_height;
+  if (min_x < -1)
+    min_x = -1;
+  if (min_y < -1)
+    min_y = -1;
+  if (max_x > nb_cols + 1)
+    max_x = nb_cols + 1;
+  if (max_y > nb_rows + 1)
+    max_y = nb_rows + 1;
 
-  struct box_content {
-    tau_box_style box_style;
-    tau_style style;
-  };
+  // no box, or all of them are outside of the screen
+  if (max_x <= min_x || max_y <= min_y)
+    return;
+
+  int effective_width = (int)(max_x - min_x);
+  int effective_height = (int)(max_y - min_y);
+  size_t total_size = (size_t)effective_width * (size_t)effective_height;
+
+  // NOTE: calloc sets everything to 0, which is TAU_BOX_NONE
   struct box_content *grid = calloc(total_size, sizeof(*grid));
-
-  for (size_t i = 0; i < total_size; i++) {
-    grid[i].box_style = TAU_BOX_NONE;
-  }
+  if (!grid)
+    return;
 
   for (size_t i = 0; i < amount; i++) {
     tau_box current_box = boxes[i];
+    if (is_box_empty(current_box))
+      continue;
 
-    int x1 = current_box.x - min_x;
-    int y1 = current_box.y - min_y;
-    int x2 = current_box.x + current_box.width - 1 - min_x;
-    int y2 = current_box.y + current_box.height - 1 - min_y;
+    long long x1 = current_box.x - min_x;
+    long long y1 = current_box.y - min_y;
+    long long x2 = x1 + current_box.width - 1;
+    long long y2 = y1 + current_box.height - 1;
 
-    for (int x = x1; x <= x2; x++) {
-      grid[grid_index(x, y1, effective_width)].box_style =
-          current_box.box_style;
-      grid[grid_index(x, y2, effective_width)].box_style =
-          current_box.box_style;
-      grid[grid_index(x, y1, effective_width)].style = current_box.style;
-      grid[grid_index(x, y2, effective_width)].style = current_box.style;
+    // only loop on the part inside the grid
+    long long first_x = x1 > 0 ? x1 : 0;
+    long long first_y = y1 > 0 ? y1 : 0;
+    long long last_x = x2 < effective_width ? x2 : effective_width - 1;
+    long long last_y = y2 < effective_height ? y2 : effective_height - 1;
+
+    for (long long x = first_x; x <= last_x; x++) {
+      set_grid_cell(grid, effective_width, effective_height, x, y1,
+                    current_box);
+      set_grid_cell(grid, effective_width, effective_height, x, y2,
+                    current_box);
     }
-    for (int y = y1; y <= y2; y++) {
-      grid[grid_index(x1, y, effective_width)].box_style =
-          current_box.box_style;
-      grid[grid_index(x2, y, effective_width)].box_style =
-          current_box.box_style;
-      grid[grid_index(x1, y, effective_width)].style = current_box.style;
-      grid[grid_index(x2, y, effective_width)].style = current_box.style;
+    for (long long y = first_y; y <= last_y; y++) {
+      set_grid_cell(grid, effective_width, effective_height, x1, y,
+                    current_box);
+      set_grid_cell(grid, effective_width, effective_height, x2, y,
+                    current_box);
     }
   }
 
@@ -472,7 +517,7 @@ void tau_put_box_grid(tau_ctx *ctx, tau_box *boxes, size_t amount) {
 
       uint32_t ch = resolve_border_style_from_grid(top, bottom, left, right);
       if (ch != ' ')
-        tau_put_char(ctx, ch, x + min_x, y + min_y, center.style);
+        tau_put_char(ctx, ch, x + (int)min_x, y + (int)min_y, center.style);
     }
   }
 

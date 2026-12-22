@@ -10,7 +10,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-static volatile sig_atomic_t resize_pending = 0;
+volatile sig_atomic_t tau_g_resize_pending = 0;
 
 static int parse_sgr_mouse(const char *buffer, size_t len,
                            tau_event *out_event) {
@@ -148,10 +148,10 @@ void tau_update_resize(tau_ctx *ctx) {
   if (!ctx || !ctx->input_state.is_resize_tracking_on)
     return;
 
-  if (ctx->input_state.is_resize_tracking_with_signal && !resize_pending)
+  if (ctx->input_state.is_resize_tracking_with_signal && !tau_g_resize_pending)
     return;
 
-  resize_pending = 0;
+  tau_g_resize_pending = 0;
 
   int rows, cols;
   struct winsize ws;
@@ -161,8 +161,11 @@ void tau_update_resize(tau_ctx *ctx) {
   rows = ws.ws_row;
   cols = ws.ws_col;
   if (cols != (int)ctx->nb_cols || rows != (int)ctx->nb_rows) {
-    ctx->nb_rows = rows;
-    ctx->nb_cols = cols;
+    // size and buffers must always change together
+    if (tau_resize_buffers(ctx, rows, cols) != 0) {
+      tau_g_resize_pending = 1; // retry at next update
+      return;
+    }
 
     tau_event evt = {0};
     evt.type = TAU_EVT_RESIZE;
@@ -181,22 +184,36 @@ bool tau_poll_event(tau_ctx *ctx, tau_event *evt) {
 
 static void handler_winch(int sig) {
   (void)sig; // unused
-  resize_pending = 1;
+  tau_g_resize_pending = 1;
 }
 
 void tau_toggle_resize_evt(tau_ctx *ctx, bool enable, bool use_signals) {
+  if (!ctx)
+    return;
+
   ctx->input_state.is_resize_tracking_on = enable;
   ctx->input_state.is_resize_tracking_with_signal = use_signals;
-  if (enable && use_signals) {
+
+  bool want_handler = enable && use_signals;
+  if (want_handler == ctx->input_state.is_winch_handler_set)
+    return;
+  ctx->input_state.is_winch_handler_set = want_handler;
+
+  if (want_handler) {
     struct sigaction sig_action;
     sig_action.sa_handler = handler_winch;
     sig_action.sa_flags = 0;
     sigemptyset(&sig_action.sa_mask);
-    sigaction(SIGWINCH, &sig_action, NULL);
+    sigaction(SIGWINCH, &sig_action, &ctx->input_state.winch_action_init);
+  } else {
+    sigaction(SIGWINCH, &ctx->input_state.winch_action_init, NULL);
   }
 }
 
 void tau_toggle_input_evt(tau_ctx *ctx, bool enable) {
+  if (!ctx)
+    return;
+
   ctx->input_state.is_input_tracking_on = enable;
   if (enable) {
     write_in_term(INPUT_TRACKING_ON);
@@ -209,6 +226,9 @@ void tau_toggle_input_evt(tau_ctx *ctx, bool enable) {
 }
 
 void tau_toggle_motion_evt(tau_ctx *ctx, bool enable) {
+  if (!ctx)
+    return;
+
   ctx->input_state.is_motion_tracking_on = enable;
   if (enable)
     write_in_term(INPUT_ALL_MOTION_ON);

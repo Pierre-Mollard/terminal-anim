@@ -108,7 +108,7 @@ typedef struct tau_box {
 
 tau_ctx *tau_create(void);
 void tau_destroy(tau_ctx *ctx);
-void tau_resize_buffers(tau_ctx *ctx, int rows, int cols);
+int tau_resize_buffers(tau_ctx *ctx, int rows, int cols);
 void tau_get_terminal_info(tau_ctx *ctx, int *rows, int *cols);
 void tau_update_input(tau_ctx *ctx);
 void tau_update_resize(tau_ctx *ctx);
