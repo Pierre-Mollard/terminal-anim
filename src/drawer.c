@@ -117,8 +117,8 @@ static void fill_ellipse_4(tau_ctx *ctx, int cx, int cy, int x, int y,
   tau_put_hline(ctx, cy - y, cx - x, cx + x, symbol, style);
 }
 
-void tau_put_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry, char symbol,
-                     tau_style style) {
+void tau_put_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry,
+                     uint32_t symbol, tau_style style) {
   if (!ctx || rx < 0 || ry < 0)
     return;
 
@@ -170,7 +170,7 @@ void tau_put_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry, char symbol,
 }
 
 void tau_put_filled_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry,
-                            char symbol, tau_style style) {
+                            uint32_t symbol, tau_style style) {
   if (!ctx || rx < 0 || ry < 0)
     return;
 
@@ -240,14 +240,12 @@ void tau_put_filled_circle(tau_ctx *ctx, int c_x, int c_y, int radius,
 
 void tau_put_triangle(tau_ctx *ctx, int x0, int y0, int x1, int y1, int x2,
                       int y2, u_int32_t symbol, tau_style style) {
-  (void)symbol; // TODO: use?
-
   if (!ctx)
     return;
 
-  tau_put_line_aspect(ctx, x0, y0, x1, y1, 'L', style);
-  tau_put_line_aspect(ctx, x0, y0, x2, y2, 'L', style);
-  tau_put_line_aspect(ctx, x1, y1, x2, y2, 'L', style);
+  tau_put_line_aspect(ctx, x0, y0, x1, y1, symbol, style);
+  tau_put_line_aspect(ctx, x0, y0, x2, y2, symbol, style);
+  tau_put_line_aspect(ctx, x1, y1, x2, y2, symbol, style);
 }
 
 static void fill_flat_bottom_triangle(tau_ctx *ctx, int x0, int y0, int x1,
@@ -465,6 +463,11 @@ int cells_differ(struct tau_cell a, struct tau_cell b) {
 
 // utf is 1 to 4 bytes, convert it from unicode (32bits)
 size_t utf8_encode(uint32_t symbol, char out[4]) {
+  // control characters ('\r', ESC...) would move the cursor or change the
+  // terminal instead of filling a cell
+  if (symbol < 0x20 || (symbol >= 0x7F && symbol < 0xA0))
+    symbol = ' ';
+
   if (symbol <= 0x7F) {
     // on 1 byte utf is compatible with ascii
     out[0] = (char)symbol;

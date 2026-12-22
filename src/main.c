@@ -154,14 +154,15 @@ int main(int argc, char *argv[]) {
     tau_update_input(ctx);
     tau_update_resize(ctx);
 
-    bool has_event = tau_poll_event(ctx, &evt);
-    if (has_event) {
+    while (tau_poll_event(ctx, &evt)) {
       if (evt.type == TAU_EVT_KEY) {
         char key_pressed = evt.data.key.key;
         handle_user_input(key_pressed);
       }
-      if (evt.type == TAU_EVT_RESIZE)
+      if (evt.type == TAU_EVT_RESIZE) {
         size_changed = true;
+        tau_get_terminal_info(ctx, &screen_max_rows, &screen_max_cols);
+      }
     }
 
     draw_screen(ctx);

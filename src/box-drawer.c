@@ -1,6 +1,7 @@
 
 #include "box-drawing-chars.h"
 #include "terminal-anim.h"
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -101,32 +102,32 @@ static uint32_t resolve_border_style_from_grid(tau_box_style top,
     RET(LIGHT, HEAVY, NONE, LIGHT, TAU_BD_DOWN_HEAVY_AND_RIGHT_UP_LIGHT);
     RET(HEAVY, HEAVY, NONE, LIGHT, TAU_BD_VERTICAL_HEAVY_AND_RIGHT_LIGHT);
     RET(LIGHT, LIGHT, NONE, HEAVY, TAU_BD_VERTICAL_LIGHT_AND_RIGHT_HEAVY);
-    RET(LIGHT, HEAVY, NONE, HEAVY, TAU_BD_DOWN_LIGHT_AND_RIGHT_UP_HEAVY);
-    RET(HEAVY, LIGHT, NONE, HEAVY, TAU_BD_UP_LIGHT_AND_RIGHT_DOWN_HEAVY);
+    RET(LIGHT, HEAVY, NONE, HEAVY, TAU_BD_UP_LIGHT_AND_RIGHT_DOWN_HEAVY);
+    RET(HEAVY, LIGHT, NONE, HEAVY, TAU_BD_DOWN_LIGHT_AND_RIGHT_UP_HEAVY);
 
     /* mixed light/heavy tees: left */
     RET(LIGHT, LIGHT, HEAVY, NONE, TAU_BD_VERTICAL_LIGHT_AND_LEFT_HEAVY);
     RET(HEAVY, LIGHT, LIGHT, NONE, TAU_BD_UP_HEAVY_AND_LEFT_DOWN_LIGHT);
     RET(LIGHT, HEAVY, LIGHT, NONE, TAU_BD_DOWN_HEAVY_AND_LEFT_UP_LIGHT);
     RET(HEAVY, HEAVY, LIGHT, NONE, TAU_BD_VERTICAL_HEAVY_AND_LEFT_LIGHT);
-    RET(LIGHT, HEAVY, HEAVY, NONE, TAU_BD_DOWN_LIGHT_AND_LEFT_UP_HEAVY);
-    RET(HEAVY, LIGHT, HEAVY, NONE, TAU_BD_UP_LIGHT_AND_LEFT_DOWN_HEAVY);
+    RET(LIGHT, HEAVY, HEAVY, NONE, TAU_BD_UP_LIGHT_AND_LEFT_DOWN_HEAVY);
+    RET(HEAVY, LIGHT, HEAVY, NONE, TAU_BD_DOWN_LIGHT_AND_LEFT_UP_HEAVY);
 
     /* mixed light/heavy tees: top */
     RET(NONE, LIGHT, HEAVY, LIGHT, TAU_BD_LEFT_HEAVY_AND_RIGHT_DOWN_LIGHT);
     RET(NONE, LIGHT, LIGHT, HEAVY, TAU_BD_RIGHT_HEAVY_AND_LEFT_DOWN_LIGHT);
     RET(NONE, LIGHT, HEAVY, HEAVY, TAU_BD_DOWN_LIGHT_AND_HORIZONTAL_HEAVY);
     RET(NONE, HEAVY, LIGHT, LIGHT, TAU_BD_DOWN_HEAVY_AND_HORIZONTAL_LIGHT);
-    RET(NONE, HEAVY, LIGHT, HEAVY, TAU_BD_RIGHT_LIGHT_AND_LEFT_DOWN_HEAVY);
-    RET(NONE, HEAVY, HEAVY, LIGHT, TAU_BD_LEFT_LIGHT_AND_RIGHT_DOWN_HEAVY);
+    RET(NONE, HEAVY, LIGHT, HEAVY, TAU_BD_LEFT_LIGHT_AND_RIGHT_DOWN_HEAVY);
+    RET(NONE, HEAVY, HEAVY, LIGHT, TAU_BD_RIGHT_LIGHT_AND_LEFT_DOWN_HEAVY);
 
     /* mixed light/heavy tees: bottom */
     RET(LIGHT, NONE, HEAVY, LIGHT, TAU_BD_LEFT_HEAVY_AND_RIGHT_UP_LIGHT);
     RET(LIGHT, NONE, LIGHT, HEAVY, TAU_BD_RIGHT_HEAVY_AND_LEFT_UP_LIGHT);
     RET(LIGHT, NONE, HEAVY, HEAVY, TAU_BD_UP_LIGHT_AND_HORIZONTAL_HEAVY);
     RET(HEAVY, NONE, LIGHT, LIGHT, TAU_BD_UP_HEAVY_AND_HORIZONTAL_LIGHT);
-    RET(HEAVY, NONE, LIGHT, HEAVY, TAU_BD_RIGHT_LIGHT_AND_LEFT_UP_HEAVY);
-    RET(HEAVY, NONE, HEAVY, LIGHT, TAU_BD_LEFT_LIGHT_AND_RIGHT_UP_HEAVY);
+    RET(HEAVY, NONE, LIGHT, HEAVY, TAU_BD_LEFT_LIGHT_AND_RIGHT_UP_HEAVY);
+    RET(HEAVY, NONE, HEAVY, LIGHT, TAU_BD_RIGHT_LIGHT_AND_LEFT_UP_HEAVY);
 
     /* double tees */
     RET(DOUBLE, DOUBLE, NONE, DOUBLE, TAU_BD_DOUBLE_VERTICAL_AND_RIGHT);
@@ -139,11 +140,11 @@ static uint32_t resolve_border_style_from_grid(tau_box_style top,
     RET(DOUBLE, DOUBLE, NONE, LIGHT, TAU_BD_VERTICAL_DOUBLE_AND_RIGHT_SINGLE);
     RET(LIGHT, LIGHT, DOUBLE, NONE, TAU_BD_VERTICAL_SINGLE_AND_LEFT_DOUBLE);
     RET(DOUBLE, DOUBLE, LIGHT, NONE, TAU_BD_VERTICAL_DOUBLE_AND_LEFT_SINGLE);
-    RET(NONE, LIGHT, LIGHT, DOUBLE, TAU_BD_DOWN_SINGLE_AND_HORIZONTAL_DOUBLE);
+    RET(NONE, LIGHT, DOUBLE, DOUBLE, TAU_BD_DOWN_SINGLE_AND_HORIZONTAL_DOUBLE);
     RET(NONE, DOUBLE, LIGHT, LIGHT, TAU_BD_DOWN_DOUBLE_AND_HORIZONTAL_SINGLE);
-    RET(LIGHT, NONE, LIGHT, DOUBLE, TAU_BD_UP_SINGLE_AND_HORIZONTAL_DOUBLE);
+    RET(LIGHT, NONE, DOUBLE, DOUBLE, TAU_BD_UP_SINGLE_AND_HORIZONTAL_DOUBLE);
     RET(DOUBLE, NONE, LIGHT, LIGHT, TAU_BD_UP_DOUBLE_AND_HORIZONTAL_SINGLE);
-    RET(LIGHT, LIGHT, LIGHT, DOUBLE,
+    RET(LIGHT, LIGHT, DOUBLE, DOUBLE,
         TAU_BD_VERTICAL_SINGLE_AND_HORIZONTAL_DOUBLE);
     RET(DOUBLE, DOUBLE, LIGHT, LIGHT,
         TAU_BD_VERTICAL_DOUBLE_AND_HORIZONTAL_SINGLE);
@@ -164,10 +165,10 @@ static uint32_t resolve_border_style_from_grid(tau_box_style top,
     RET(HEAVY, LIGHT, LIGHT, HEAVY, TAU_BD_RIGHT_UP_HEAVY_AND_LEFT_DOWN_LIGHT);
     RET(LIGHT, HEAVY, HEAVY, LIGHT, TAU_BD_LEFT_DOWN_HEAVY_AND_RIGHT_UP_LIGHT);
     RET(LIGHT, HEAVY, LIGHT, HEAVY, TAU_BD_RIGHT_DOWN_HEAVY_AND_LEFT_UP_LIGHT);
-    RET(LIGHT, HEAVY, HEAVY, HEAVY, TAU_BD_DOWN_LIGHT_AND_UP_HORIZONTAL_HEAVY);
-    RET(HEAVY, LIGHT, HEAVY, HEAVY, TAU_BD_UP_LIGHT_AND_DOWN_HORIZONTAL_HEAVY);
-    RET(HEAVY, HEAVY, LIGHT, HEAVY, TAU_BD_RIGHT_LIGHT_AND_LEFT_VERTICAL_HEAVY);
-    RET(HEAVY, HEAVY, HEAVY, LIGHT, TAU_BD_LEFT_LIGHT_AND_RIGHT_VERTICAL_HEAVY);
+    RET(LIGHT, HEAVY, HEAVY, HEAVY, TAU_BD_UP_LIGHT_AND_DOWN_HORIZONTAL_HEAVY);
+    RET(HEAVY, LIGHT, HEAVY, HEAVY, TAU_BD_DOWN_LIGHT_AND_UP_HORIZONTAL_HEAVY);
+    RET(HEAVY, HEAVY, LIGHT, HEAVY, TAU_BD_LEFT_LIGHT_AND_RIGHT_VERTICAL_HEAVY);
+    RET(HEAVY, HEAVY, HEAVY, LIGHT, TAU_BD_RIGHT_LIGHT_AND_LEFT_VERTICAL_HEAVY);
   }
 
   if (top == DOUBLE || bottom == DOUBLE || left == DOUBLE || right == DOUBLE) {
@@ -245,34 +246,45 @@ static uint32_t resolve_border_style_from_grid(tau_box_style top,
   return ' ';
 }
 
+// a + b, but limited instead of overflowing (such a coordinate is far outside
+// of the screen anyway). Keeps a margin of 1, so result + 1 and - 1 are safe
+static int add_coord(int a, int b) {
+  long long sum = (long long)a + b;
+  if (sum > INT_MAX - 1)
+    return INT_MAX - 1;
+  if (sum < INT_MIN + 1)
+    return INT_MIN + 1;
+  return (int)sum;
+}
+
 // TODO: add width of shadow with bigger offset
 // TODO: dont draw withing the box (if a attr is true)
 static void draw_box_shadow(tau_ctx *ctx, tau_box box) {
   tau_box_shadow shadow = box.shadow;
   if (shadow.is_border_mode) {
-    tau_put_box(ctx, shadow.offset_x + box.x, shadow.offset_y + box.y,
-                box.width - 1, box.height - 1, shadow.content.border.style,
-                shadow.style);
+    tau_put_box(ctx, add_coord(shadow.offset_x, box.x),
+                add_coord(shadow.offset_y, box.y), box.width - 1,
+                box.height - 1, shadow.content.border.style, shadow.style);
   } else {
 
-    int x = box.x + shadow.offset_x;
-    int y = box.y + shadow.offset_y;
-    int width = box.width - 1;
-    int height = box.height - 1;
+    int x = add_coord(box.x, shadow.offset_x);
+    int y = add_coord(box.y, shadow.offset_y);
+    int right = add_coord(x, box.width - 1);
+    int bottom = add_coord(y, box.height - 1);
     uint32_t uniform_char = shadow.content.uniform.symbol;
 
-    tau_put_hline(ctx, y, x + 1, x + width - 1, uniform_char, shadow.style);
+    tau_put_hline(ctx, y, x + 1, right - 1, uniform_char, shadow.style);
 
-    tau_put_hline(ctx, y + height, x + 1, x + width - 1, uniform_char,
+    tau_put_hline(ctx, bottom, x + 1, right - 1, uniform_char,
                   shadow.style);
-    tau_put_vline(ctx, x, y + 1, y + height - 1, uniform_char, shadow.style);
-    tau_put_vline(ctx, x + width, y + 1, y + height - 1, uniform_char,
+    tau_put_vline(ctx, x, y + 1, bottom - 1, uniform_char, shadow.style);
+    tau_put_vline(ctx, right, y + 1, bottom - 1, uniform_char,
                   shadow.style);
 
     tau_put_char(ctx, uniform_char, x, y, shadow.style);
-    tau_put_char(ctx, uniform_char, x + width, y, shadow.style);
-    tau_put_char(ctx, uniform_char, x, y + height, shadow.style);
-    tau_put_char(ctx, uniform_char, x + width, y + height, shadow.style);
+    tau_put_char(ctx, uniform_char, right, y, shadow.style);
+    tau_put_char(ctx, uniform_char, x, bottom, shadow.style);
+    tau_put_char(ctx, uniform_char, right, bottom, shadow.style);
   }
 }
 
@@ -369,15 +381,20 @@ void tau_put_box(tau_ctx *ctx, int x, int y, int width, int height,
     break;
   }
 
-  tau_put_hline(ctx, y, x + 1, x + width - 1, horizontal_char, style);
-  tau_put_hline(ctx, y + height, x + 1, x + width - 1, horizontal_char, style);
-  tau_put_vline(ctx, x, y + 1, y + height - 1, vertical_char, style);
-  tau_put_vline(ctx, x + width, y + 1, y + height - 1, vertical_char, style);
+  int right = add_coord(x, width);
+  int bottom = add_coord(y, height);
+  x = add_coord(x, 0);
+  y = add_coord(y, 0);
+
+  tau_put_hline(ctx, y, x + 1, right - 1, horizontal_char, style);
+  tau_put_hline(ctx, bottom, x + 1, right - 1, horizontal_char, style);
+  tau_put_vline(ctx, x, y + 1, bottom - 1, vertical_char, style);
+  tau_put_vline(ctx, right, y + 1, bottom - 1, vertical_char, style);
 
   tau_put_char(ctx, top_left_char, x, y, style);
-  tau_put_char(ctx, top_right_char, x + width, y, style);
-  tau_put_char(ctx, bottom_left_char, x, y + height, style);
-  tau_put_char(ctx, bottom_right_char, x + width, y + height, style);
+  tau_put_char(ctx, top_right_char, right, y, style);
+  tau_put_char(ctx, bottom_left_char, x, bottom, style);
+  tau_put_char(ctx, bottom_right_char, right, bottom, style);
 }
 
 static inline size_t grid_index(int x, int y, int w) {

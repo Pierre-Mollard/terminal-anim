@@ -8,7 +8,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define MAX_BUFFER_WIDTH 40000
+#define MAX_BUFFER_WIDTH 400000
 static unsigned int max_rows = 0;
 static unsigned int max_cols = 0;
 
@@ -50,13 +50,21 @@ int main(int argc, char *argv[]) {
 
   char user_input = '0';
   while (user_input != '1' && user_input != '2' && user_input != '3') {
-    fscanf(stdin, "%c", &user_input);
+    if (fscanf(stdin, "%c", &user_input) != 1) {
+      printf("No input\n");
+      return 1;
+    }
   }
 
   struct timespec ts;
+  ts.tv_sec = 0;
   ts.tv_nsec = 20000000; // 20ms
 
   if (user_input == '1') {
+    if ((max_cols + 1) * max_rows * 2 > MAX_BUFFER_WIDTH) {
+      printf("Terminal too big for this test\n");
+      return 1;
+    }
     char screen_buffer[MAX_BUFFER_WIDTH];
     memset(screen_buffer, '\0', sizeof(screen_buffer));
 
@@ -88,7 +96,8 @@ int main(int argc, char *argv[]) {
       fill_buffer(screen_buffer, max_rows, max_cols, used_char);
       write(STDOUT_FILENO, screen_buffer, (max_cols + 1) * max_rows * 2);
       // NOTE: wont work with some escpapes sequences making it bigger
-      while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {
+      struct timespec rem = ts;
+      while (nanosleep(&rem, &rem) == -1 && errno == EINTR) {
         // retry with remaining time
       }
     }
@@ -106,6 +115,7 @@ int main(int argc, char *argv[]) {
     tau_ctx *ctx = tau_create();
     if (ctx == NULL) {
       printf("Setup failed with ctx NULL\n");
+      return 1;
     }
 
     // TODO: Lib refresh
@@ -138,7 +148,8 @@ int main(int argc, char *argv[]) {
       }
       tau_fill(ctx, used_char, bg_style);
       tau_draw_diff(ctx);
-      while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {
+      struct timespec rem = ts;
+      while (nanosleep(&rem, &rem) == -1 && errno == EINTR) {
         // retry with remaining time
       }
     }

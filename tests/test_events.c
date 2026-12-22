@@ -41,6 +41,7 @@ int main(int argc, char *argv[]) {
   text2_style.attrs |= TAU_ATTR_DOUBLE_UNDERLINE;
 
   struct timespec ts;
+  ts.tv_sec = 0;
   ts.tv_nsec = 20000000; // 20ms
 
   tau_fill(ctx, '_', bg_style);
@@ -72,8 +73,7 @@ int main(int argc, char *argv[]) {
     tau_update_input(ctx);
     tau_update_resize(ctx);
 
-    bool has_event = tau_poll_event(ctx, &evt);
-    if (has_event) {
+    while (tau_poll_event(ctx, &evt)) {
       evt_counter++;
       if (evt.type == TAU_EVT_MOUSE_MOVE)
         mouse_move_counter++;
@@ -127,7 +127,8 @@ int main(int argc, char *argv[]) {
     tau_put_str(ctx, text_buffer, 50, 1, 12, fg_style);
 
     tau_draw_diff(ctx);
-    while (nanosleep(&ts, &ts) == -1 && errno == EINTR) {
+    struct timespec rem = ts;
+    while (nanosleep(&rem, &rem) == -1 && errno == EINTR) {
       // retry with remaining time
     }
   }

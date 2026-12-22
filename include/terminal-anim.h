@@ -139,10 +139,10 @@ void tau_put_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
 void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
                               uint32_t symbol, tau_style style);
 
-void tau_put_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry, char symbol,
-                     tau_style style);
+void tau_put_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry,
+                     uint32_t symbol, tau_style style);
 void tau_put_filled_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry,
-                            char symbol, tau_style style);
+                            uint32_t symbol, tau_style style);
 
 void tau_put_circle(tau_ctx *ctx, int x, int y, int radius, uint32_t symbol,
                     tau_style style);

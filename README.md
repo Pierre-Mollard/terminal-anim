@@ -1,5 +1,7 @@
 # Intro
 
+This is a toy project, made to learn terminal concepts in C. Development is stopped for an indefinite time.
+
 This project is inspired by [Terminal Text Effects](https://github.com/ChrisBuilds/terminaltexteffects).
 
 ## Help
@@ -15,19 +17,26 @@ Build project (same as 'make' when using Makefiles):
 cmake --build build
 '''
 
-## TODO List
-TODO: 
-[] Make debug prints somewhere else than main drawing area
-[] Resize screen adapt buffers
-[] Add filled triangle api implem
-[] Improve circle with ellipse
-[] Fix fill circle (ugly)
-[] Refactor reuse code in shapes (put_char)
-[] Resize choose only one api call (polling)
-[] Mouse detection event
-[ ] Internal window support ? (with styles)
-[ ] Special color anim support ? (with update function)
-[ ] Animation system
+## Known defects
+
+| Area | Defect |
+|---|---|
+| Input | A lone Esc key is only reported when the next key arrives |
+| Input | Extra mouse buttons (back, forward) are reported as left and middle clicks |
+| Input | Turning input events off leaves mouse motion tracking on |
+| Input | The resize event is lost when the event queue is full (buffers are still resized) |
+| Boxes | `tau_put_box` draws `width + 1` by `height + 1` cells, `tau_put_box_grid` draws `width` by `height` |
+| Boxes | In a grid, boxes that only touch are joined (`├┤` instead of `││`), and a box of width or height 2 joins with itself |
+| Boxes | In a grid, a `TAU_BOX_NONE` box erases the borders of the boxes under it |
+| Boxes | `tau_put_box` with a width or height of 0 draws outside of the box |
+| Boxes | In a grid, a 1x1 box is not drawn, and a double box of width or height 1 loses its ends |
+| Shapes | A rectangle with a negative x or y slides to the screen edge instead of being cut |
+| Shapes | A rectangle cut by the screen edge gets a border on that edge |
+| Shapes | Very flat ellipses lose their tips, and an ellipse with `ry = 0` is a single point |
+| Shapes | A filled triangle with its 3 points on the same row is a single point |
+| Text | `tau_put_str` breaks non-ASCII characters (`é` becomes 2 invalid symbols) |
+| Text | `tau_put_str` with a negative x slides the text to the screen edge instead of cutting it |
+| Text | Invalid codepoints (surrogates, above `0x10FFFF`) are sent as invalid UTF-8 |
 
 ## License
 

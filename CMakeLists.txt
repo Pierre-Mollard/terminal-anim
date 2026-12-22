@@ -16,7 +16,6 @@ set_target_properties(TAlib PROPERTIES
 )
 target_sources(TAlib
   PRIVATE
-    src/main.c
     src/escape-sequences.h
     src/drawer.c
     src/terminal-handler.c

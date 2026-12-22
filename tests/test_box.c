@@ -147,8 +147,7 @@ int main(int argc, char *argv[]) {
     tau_update_input(ctx);
     tau_update_resize(ctx);
 
-    bool has_event = tau_poll_event(ctx, &evt);
-    if (has_event) {
+    while (tau_poll_event(ctx, &evt)) {
       evt_counter++;
       if (evt.type == TAU_EVT_MOUSE_PRESS) {
         mouse_press_counter++;
