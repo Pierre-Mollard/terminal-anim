@@ -153,14 +153,14 @@ void tau_update_resize(tau_ctx *ctx) {
 
   resize_pending = 0;
 
-  unsigned int rows, cols;
+  int rows, cols;
   struct winsize ws;
   if (ioctl(STDIN_FILENO, TIOCGWINSZ, &ws) == -1)
     return;
 
   rows = ws.ws_row;
   cols = ws.ws_col;
-  if (cols != ctx->nb_cols || rows != ctx->nb_rows) {
+  if (cols != (int)ctx->nb_cols || rows != (int)ctx->nb_rows) {
     ctx->nb_rows = rows;
     ctx->nb_cols = cols;
 

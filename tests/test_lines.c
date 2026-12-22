@@ -26,6 +26,9 @@ void test_line(int x1, int y1, int x2, int y2) {
 }
 
 int main(int argc, char *argv[]) {
+  (void)argc;
+  (void)argv;
+
   printf("Hello world from test clear\n");
   ctx = tau_create();
   if (ctx == NULL) {
@@ -69,7 +72,6 @@ int main(int argc, char *argv[]) {
   test_line(x1, y1 * 3, x2, y2 * 3);
   test_line(30, y1 * 3, 2, y2 * 3);
 
-  char *texthv = "line test hv optimized";
   tau_put_str(ctx, text, strlen(text), 60, 1, text_style);
   tau_put_hline(ctx, 3, 62, 70, '-', hv_lines_style);
   tau_put_hline(ctx, 10, 100, 80, '-', hv_lines_style);

@@ -276,9 +276,8 @@ static void draw_box_shadow(tau_ctx *ctx, tau_box box) {
   }
 }
 
-void tau_put_box(tau_ctx *ctx, int x, int y, unsigned int width,
-                 unsigned int height, tau_box_style box_style,
-                 tau_style style) {
+void tau_put_box(tau_ctx *ctx, int x, int y, int width, int height,
+                 tau_box_style box_style, tau_style style) {
   uint32_t horizontal_char = ' ';
   uint32_t vertical_char = ' ';
 
@@ -389,7 +388,7 @@ static inline size_t grid_index(int x, int y, int w) {
 void tau_put_box_grid(tau_ctx *ctx, tau_box *boxes, size_t amount) {
 
   // draw shadows before
-  for (int i = 0; i < amount; i++) {
+  for (size_t i = 0; i < amount; i++) {
     tau_box current_box = boxes[i];
     if (current_box.has_shadow) {
       draw_box_shadow(ctx, current_box);
@@ -399,7 +398,7 @@ void tau_put_box_grid(tau_ctx *ctx, tau_box *boxes, size_t amount) {
   // building fast representation of box borders
   int min_x = 0, min_y = 0;
   int max_x = 0, max_y = 0;
-  for (int i = 0; i < amount; i++) {
+  for (size_t i = 0; i < amount; i++) {
     tau_box current_box = boxes[i];
     if (current_box.x <= min_x)
       min_x = current_box.x;
@@ -420,11 +419,11 @@ void tau_put_box_grid(tau_ctx *ctx, tau_box *boxes, size_t amount) {
   };
   struct box_content *grid = calloc(total_size, sizeof(*grid));
 
-  for (int i = 0; i < total_size; i++) {
+  for (size_t i = 0; i < total_size; i++) {
     grid[i].box_style = TAU_BOX_NONE;
   }
 
-  for (int i = 0; i < amount; i++) {
+  for (size_t i = 0; i < amount; i++) {
     tau_box current_box = boxes[i];
 
     int x1 = current_box.x - min_x;

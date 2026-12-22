@@ -13,7 +13,7 @@
 // variables for this file
 volatile int user_x = 1;
 volatile int user_y = 1;
-static unsigned int screen_max_rows = 0, screen_max_cols = 0;
+static int screen_max_rows = 0, screen_max_cols = 0;
 static char input_display = ' ';
 static tau_style rainbow = {0};
 
@@ -83,7 +83,7 @@ void draw_screen(tau_ctx *ctx) {
     }
   }
 
-  unsigned int nb_rows = 0, nb_cols = 0;
+  int nb_rows = 0, nb_cols = 0;
   tau_get_terminal_info(ctx, &nb_rows, &nb_cols);
 
   tau_put_hline(ctx, 0, 0, nb_cols - 1, TAU_BD_HEAVY_HORIZONTAL, gray);
@@ -121,6 +121,8 @@ void draw_screen(tau_ctx *ctx) {
 }
 
 int main(int argc, char *argv[]) {
+  (void)argc;
+  (void)argv;
   tau_ctx *ctx = tau_create();
   if (ctx == NULL) {
     printf("Setup failed with to create ctx\n");

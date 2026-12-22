@@ -10,6 +10,9 @@
 char text_buffer[50];
 
 int main(int argc, char *argv[]) {
+  (void)argc;
+  (void)argv;
+
   printf("Hello world from test event\n");
   tau_ctx *ctx;
   ctx = tau_create();
@@ -36,9 +39,6 @@ int main(int argc, char *argv[]) {
   tau_style text2_style = text_style;
   text2_style.attrs |= TAU_ATTR_BOLD;
   text2_style.attrs |= TAU_ATTR_DOUBLE_UNDERLINE;
-
-  tau_style text3_style = text_style;
-  text3_style.attrs = TAU_ATTR_ITALIC;
 
   struct timespec ts;
   ts.tv_nsec = 20000000; // 20ms

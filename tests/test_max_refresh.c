@@ -39,13 +39,15 @@ static void no_lib_teardown(int sig) {
 }
 
 int main(int argc, char *argv[]) {
+  (void)argc;
+  (void)argv;
+
   local_get_size(&max_rows, &max_cols);
   printf("FULLSCREEN TEST ROWS:%d/COLS:%d\n", max_rows, max_cols);
   printf("Show template mode (1) or test lib (2) ?\n");
   printf("If 3 then lib + utf8 chars\n");
   printf("Type then enter...\n");
 
-  int template_mode = 0;
   char user_input = '0';
   while (user_input != '1' && user_input != '2' && user_input != '3') {
     fscanf(stdin, "%c", &user_input);
@@ -56,11 +58,9 @@ int main(int argc, char *argv[]) {
 
   if (user_input == '1') {
     char screen_buffer[MAX_BUFFER_WIDTH];
-    char *cursor = screen_buffer;
     memset(screen_buffer, '\0', sizeof(screen_buffer));
 
     // NOTE: No lib INIT
-    cursor = screen_buffer;
     printf("%s", screen_buffer);
     printf("%s", screen_buffer);
     fflush(stdout);
@@ -94,7 +94,6 @@ int main(int argc, char *argv[]) {
     }
 
     // TEARDOWN
-    cursor = screen_buffer;
     memset(screen_buffer, '\0', sizeof(screen_buffer));
     printf("%s", screen_buffer);
     fflush(stdout);

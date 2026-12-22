@@ -71,7 +71,7 @@ typedef struct {
       uint32_t codepoint, key, mods;
     } key;
     struct {
-      unsigned int cols, rows;
+      int cols, rows;
     } resize;
   } data;
 } tau_event;
@@ -94,8 +94,8 @@ typedef struct tau_box_shadow {
 typedef struct tau_box {
   int x;
   int y;
-  unsigned int width;
-  unsigned int height;
+  int width;
+  int height;
   tau_box_style box_style;
   tau_style style;
   bool has_shadow;
@@ -106,11 +106,10 @@ typedef struct tau_box {
 #define TAU_STYLE_DEFAULT                                                      \
   ((tau_style){.is_valid = true, .has_fg = false, .has_bg = false, .attrs = 0})
 
-tau_ctx *tau_create();
+tau_ctx *tau_create(void);
 void tau_destroy(tau_ctx *ctx);
-void tau_resize_buffers(tau_ctx *ctx, unsigned int rows, unsigned int cols);
-void tau_get_terminal_info(tau_ctx *ctx, unsigned int *rows,
-                           unsigned int *cols);
+void tau_resize_buffers(tau_ctx *ctx, int rows, int cols);
+void tau_get_terminal_info(tau_ctx *ctx, int *rows, int *cols);
 void tau_update_input(tau_ctx *ctx);
 void tau_update_resize(tau_ctx *ctx);
 bool tau_poll_event(tau_ctx *ctx, tau_event *evt);
@@ -137,20 +136,19 @@ void tau_put_hline(tau_ctx *ctx, int y, int x0, int x1, uint32_t symbol,
 void tau_put_line_aspect(tau_ctx *ctx, int x0, int y0, int x1, int y1,
                          uint32_t symbol, tau_style style);
 
-void tau_put_rectangle(tau_ctx *ctx, int x, int y, unsigned int width,
-                       unsigned int height, uint32_t symbol, tau_style style);
-void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, unsigned int width,
-                              unsigned int height, uint32_t symbol,
-                              tau_style style);
+void tau_put_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
+                       uint32_t symbol, tau_style style);
+void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
+                              uint32_t symbol, tau_style style);
 
 void tau_put_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry, char symbol,
                      tau_style style);
 void tau_put_filled_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry,
                             char symbol, tau_style style);
 
-void tau_put_circle(tau_ctx *ctx, int x, int y, unsigned int radius,
-                    uint32_t symbol, tau_style style);
-void tau_put_filled_circle(tau_ctx *ctx, int x, int y, unsigned int radius,
+void tau_put_circle(tau_ctx *ctx, int x, int y, int radius, uint32_t symbol,
+                    tau_style style);
+void tau_put_filled_circle(tau_ctx *ctx, int x, int y, int radius,
                            uint32_t symbol, tau_style style);
 
 void tau_put_filled_triangle(tau_ctx *ctx, int x0, int y0, int x1, int y1,
@@ -158,8 +156,8 @@ void tau_put_filled_triangle(tau_ctx *ctx, int x0, int y0, int x1, int y1,
 void tau_put_triangle(tau_ctx *ctx, int x0, int y0, int x1, int y1, int x2,
                       int y2, uint32_t symbol, tau_style style);
 
-void tau_put_box(tau_ctx *ctx, int x, int y, unsigned int width,
-                 unsigned int height, tau_box_style box_style, tau_style style);
+void tau_put_box(tau_ctx *ctx, int x, int y, int width, int height,
+                 tau_box_style box_style, tau_style style);
 
 void tau_put_box_grid(tau_ctx *ctx, tau_box *boxes, size_t amount);
 

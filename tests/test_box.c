@@ -19,6 +19,9 @@ tau_style text_style = {0};
 tau_style hv_lines_style = {0};
 
 int main(int argc, char *argv[]) {
+  (void)argc;
+  (void)argv;
+
   printf("Hello world from test box\n");
   ctx = tau_create();
   if (ctx == NULL) {
@@ -69,12 +72,6 @@ int main(int argc, char *argv[]) {
   tau_draw_full(ctx);
 
   char *text = "box test";
-
-  int x1 = 4;
-  int x2 = 50;
-  int y1 = 3;
-  int y2 = 12;
-
   tau_box box1 = {.x = 0,
                   .y = 2,
                   .width = 10,

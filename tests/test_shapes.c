@@ -6,6 +6,9 @@
 #include <unistd.h>
 
 int main(int argc, char *argv[]) {
+  (void)argc;
+  (void)argv;
+
   printf("Hello world from test clear\n");
   tau_ctx *ctx;
   ctx = tau_create();
@@ -31,9 +34,6 @@ int main(int argc, char *argv[]) {
 
   tau_style text2_style = text_style;
   text2_style.attrs |= TAU_ATTR_BOLD;
-
-  tau_style text3_style = text_style;
-  text3_style.attrs = TAU_ATTR_ITALIC;
 
   tau_fill(ctx, '.', bg_style);
   tau_draw_full(ctx);

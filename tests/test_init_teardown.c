@@ -3,6 +3,9 @@
 #include <stdio.h>
 
 int main(int argc, char *argv[]) {
+  (void)argc;
+  (void)argv;
+
   printf("Hello world from test\n");
   tau_ctx *ctx;
   ctx = tau_create();

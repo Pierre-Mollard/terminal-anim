@@ -45,7 +45,7 @@ void tau_destroy(tau_ctx *ctx) {
   free(ctx);
 }
 
-void generic_destroy() {
+void generic_destroy(void) {
   if (g_active_ctx != NULL) {
     tau_destroy(g_active_ctx);
   }
@@ -68,7 +68,7 @@ tau_ctx *tau_create() {
     return NULL;
   }
 
-  unsigned int rows, cols;
+  int rows, cols;
   struct winsize ws;
   if (ioctl(STDIN_FILENO, TIOCGWINSZ, &ws) == -1) {
     perror("cant get terminal size");
@@ -163,14 +163,18 @@ tau_ctx *tau_create() {
   return ctx;
 }
 
-void tau_resize_buffers(tau_ctx *ctx, unsigned int rows, unsigned int cols) {
+// TODO: function that can fail should return int
+void tau_resize_buffers(tau_ctx *ctx, int rows, int cols) {
   if (ctx == NULL)
     return;
 
   if (rows == 0 || cols == 0)
     return;
 
-  if (rows > SIZE_MAX / cols)
+  if (rows <= 0 || cols <= 0)
+    return;
+
+  if ((size_t)rows > SIZE_MAX / cols)
     return;
 
   size_t new_nb_cells = rows * cols;
@@ -206,8 +210,8 @@ void tau_resize_buffers(tau_ctx *ctx, unsigned int rows, unsigned int cols) {
     return;
   }
 
-  size_t min_rows = ctx->nb_rows < rows ? ctx->nb_rows : rows;
-  size_t min_cols = ctx->nb_cols < cols ? ctx->nb_cols : cols;
+  size_t min_rows = (int)ctx->nb_rows < rows ? ctx->nb_rows : (size_t)rows;
+  size_t min_cols = (int)ctx->nb_cols < cols ? ctx->nb_cols : (size_t)cols;
 
   for (size_t y = 0; y < min_rows; y++) {
     memcpy(&new_back[y * cols], &ctx->back_buffer[y * ctx->nb_cols],
@@ -229,8 +233,7 @@ void tau_resize_buffers(tau_ctx *ctx, unsigned int rows, unsigned int cols) {
   ctx->output_buffer = new_output;
 }
 
-void tau_get_terminal_info(tau_ctx *ctx, unsigned int *rows,
-                           unsigned int *cols) {
+void tau_get_terminal_info(tau_ctx *ctx, int *rows, int *cols) {
   if (!ctx)
     return;
 

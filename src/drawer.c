@@ -38,11 +38,10 @@ void tau_put_char(tau_ctx *ctx, uint32_t symbol, int x, int y,
   ctx->back_buffer[pos].style = style;
 }
 
-void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, unsigned int width,
-                              unsigned int height, uint32_t symbol,
-                              tau_style style) {
+void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
+                              uint32_t symbol, tau_style style) {
 
-  unsigned int screen_width, screen_height;
+  int screen_width, screen_height;
   screen_height = ctx->nb_rows;
   screen_width = ctx->nb_cols;
 
@@ -72,10 +71,10 @@ void tau_put_filled_rectangle(tau_ctx *ctx, int x, int y, unsigned int width,
   }
 }
 
-void tau_put_rectangle(tau_ctx *ctx, int x, int y, unsigned int width,
-                       unsigned int height, uint32_t symbol, tau_style style) {
+void tau_put_rectangle(tau_ctx *ctx, int x, int y, int width, int height,
+                       uint32_t symbol, tau_style style) {
 
-  unsigned int screen_width, screen_height;
+  int screen_width, screen_height;
   screen_height = ctx->nb_rows;
   screen_width = ctx->nb_cols;
 
@@ -225,15 +224,15 @@ void tau_put_filled_ellipse(tau_ctx *ctx, int cx, int cy, int rx, int ry,
   }
 }
 
-void tau_put_circle(tau_ctx *ctx, int c_x, int c_y, unsigned int radius,
-                    uint32_t symbol, tau_style style) {
+void tau_put_circle(tau_ctx *ctx, int c_x, int c_y, int radius, uint32_t symbol,
+                    tau_style style) {
   if (!ctx)
     return;
 
   tau_put_ellipse(ctx, c_x, c_y, 2 * radius, radius, symbol, style);
 }
 
-void tau_put_filled_circle(tau_ctx *ctx, int c_x, int c_y, unsigned int radius,
+void tau_put_filled_circle(tau_ctx *ctx, int c_x, int c_y, int radius,
                            uint32_t symbol, tau_style style) {
   if (!ctx)
     return;
@@ -244,6 +243,8 @@ void tau_put_filled_circle(tau_ctx *ctx, int c_x, int c_y, unsigned int radius,
 
 void tau_put_triangle(tau_ctx *ctx, int x0, int y0, int x1, int y1, int x2,
                       int y2, u_int32_t symbol, tau_style style) {
+  (void)symbol; // TODO: use?
+
   if (!ctx)
     return;
 
@@ -439,7 +440,7 @@ void write_style_in_buffer(char **cursor, tau_style old, tau_style new) {
   }
 
   // colors
-  if (new.has_bg && new.has_fg) {
+  if (new.has_bg &&new.has_fg) {
     write_in_buffer_colors(cursor, new.fg, new.bg);
   } else if (new.has_bg && !new.has_fg) {
     write_in_buffer_bg_color(cursor, new.bg);
@@ -550,8 +551,8 @@ void tau_draw_diff(tau_ctx *ctx) {
 
   for (size_t row = 0; row < ctx->nb_rows; row++) {
     int diff_in_line = 0;
-    int first_index = 0;
-    int last_index = 0;
+    size_t first_index = 0;
+    size_t last_index = 0;
     int first_diff_x = 0;
 
     for (size_t col = 0; col < ctx->nb_cols; col++) {
