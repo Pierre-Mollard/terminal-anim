@@ -88,29 +88,45 @@ static int parse_input(tau_ctx *ctx, tau_event *out_evt) {
   if (n >= 3 && tmp[0] == 0x1b && tmp[1] == '[' && tmp[2] == '<') {
     for (size_t i = 3; i < n; i++) {
       if (tmp[i] == 'M' || tmp[i] == 'm') {
+        // unknown or invalid: still consumed, or it would block the next ones
         if (!parse_sgr_mouse((const char *)tmp, i + 1, out_evt))
-          return 0;
+          out_evt->type = TAU_EVT_NONE;
         input_fifo_discard(&ctx->input_state.in_fifo, i + 1);
         return 1;
       }
+      // broken sequence: drop it, but keep this byte for the next event
+      if (tmp[i] != ';' && (tmp[i] < '0' || tmp[i] > '9')) {
+        out_evt->type = TAU_EVT_NONE;
+        input_fifo_discard(&ctx->input_state.in_fifo, i);
+        return 1;
+      }
     }
-    return 0;
+    if (n < sizeof(tmp))
+      return 0; // incomplete, wait for the end
+    out_evt->type = TAU_EVT_NONE;
+    input_fifo_discard(&ctx->input_state.in_fifo, n);
+    return 1;
   }
 
-  if (n == 1)
+  // may be the start of a mouse sequence received in several parts
+  if (n == 1 || (n == 2 && tmp[1] == '['))
     return 0;
 
   out_evt->type = TAU_EVT_KEY;
+  out_evt->data.key.key = 0x1b;
   out_evt->data.key.codepoint = 0x1b;
   input_fifo_discard(&ctx->input_state.in_fifo, 1);
   return 1;
 }
 
 static void parse_pending_input(tau_ctx *ctx) {
-  tau_event evt;
-
-  while (parse_input(ctx, &evt)) {
-    event_fifo_push(&ctx->input_state.evt_fifo, evt);
+  // when events are full, bytes just wait for the next update
+  while (!event_fifo_full(&ctx->input_state.evt_fifo)) {
+    tau_event evt = {0};
+    if (!parse_input(ctx, &evt))
+      break;
+    if (evt.type != TAU_EVT_NONE)
+      event_fifo_push(&ctx->input_state.evt_fifo, evt);
   }
 }
 
@@ -118,16 +134,25 @@ void tau_update_input(tau_ctx *ctx) {
   if (!ctx)
     return;
 
-  unsigned char read_buffer[256];
+  unsigned char read_buffer[MAX_INPUT_NB];
+
+  // make space first, some bytes may have waited since last update
+  parse_pending_input(ctx);
 
   // non blocking from the attributes of termios in ctx
   while (true) {
-    ssize_t len =
-        read(ctx->input_state.stdin_fd, read_buffer, sizeof(read_buffer));
+    // only read what can be stored, the rest stays in the terminal
+    size_t available =
+        MAX_INPUT_NB - 1 - input_fifo_count(&ctx->input_state.in_fifo);
+    if (available == 0)
+      break;
+
+    ssize_t len = read(ctx->input_state.stdin_fd, read_buffer, available);
     if (len > 0) {
       for (ssize_t i = 0; i < len; i++) {
         input_fifo_push(&ctx->input_state.in_fifo, read_buffer[i]);
       }
+      parse_pending_input(ctx);
     } else if (len == 0) {
       break;
     } else {
@@ -140,8 +165,6 @@ void tau_update_input(tau_ctx *ctx) {
       }
     }
   }
-
-  parse_pending_input(ctx);
 }
 
 void tau_update_resize(tau_ctx *ctx) {

@@ -376,71 +376,66 @@ void tau_fill(tau_ctx *ctx, uint32_t symbol, tau_style style) {
   }
 }
 
+// Attributes of a group share the same "off" sequence: turning off one of them
+// also turns off the others
+static const struct {
+  uint32_t attrs;
+  const char *off;
+} attr_groups[] = {
+    {TAU_ATTR_BOLD | TAU_ATTR_FAINT, SGR_BOLD_OFF},
+    {TAU_ATTR_ITALIC, SGR_ITALIC_OFF},
+    {TAU_ATTR_UNDERLINE | TAU_ATTR_DOUBLE_UNDERLINE, SGR_UNDERLINE_OFF},
+    {TAU_ATTR_BLINK_S | TAU_ATTR_BLINK_F, SGR_BLINK_OFF},
+    {TAU_ATTR_REVERSE, SGR_REVERSE_OFF},
+    {TAU_ATTR_CONCEAL, SGR_CONCEAL_OFF},
+    {TAU_ATTR_STRIKE, SGR_STRIKE_OFF},
+    {TAU_ATTR_FRAME | TAU_ATTR_ENCIRCLE, SGR_FRAME_OFF},
+    {TAU_ATTR_OVERLINE, SGR_OVERLINE_OFF},
+};
+
+static const struct {
+  uint32_t attr;
+  const char *on;
+} attr_sequences[] = {
+    {TAU_ATTR_BOLD, SGR_BOLD},
+    {TAU_ATTR_FAINT, SGR_FAINT},
+    {TAU_ATTR_ITALIC, SGR_ITALIC},
+    {TAU_ATTR_UNDERLINE, SGR_UNDERLINE},
+    {TAU_ATTR_BLINK_S, SGR_BLINK_SLOW},
+    {TAU_ATTR_BLINK_F, SGR_BLINK_RAPID},
+    {TAU_ATTR_REVERSE, SGR_REVERSE},
+    {TAU_ATTR_CONCEAL, SGR_CONCEAL},
+    {TAU_ATTR_STRIKE, SGR_STRIKE},
+    {TAU_ATTR_DOUBLE_UNDERLINE, SGR_DOUBLE_UNDERLINE},
+    {TAU_ATTR_FRAME, SGR_FRAME},
+    {TAU_ATTR_ENCIRCLE, SGR_ENCIRCLE},
+    {TAU_ATTR_OVERLINE, SGR_OVERLINE},
+};
+
+// old must be the style really active in the terminal
 void write_style_in_buffer(tau_writer *cursor, tau_style old, tau_style new) {
 
-  bool font_style_differs = new.attrs != old.attrs;
-  uint32_t added_styles = new.attrs & ~old.attrs;
-  uint32_t removed_styles = old.attrs & ~new.attrs;
-
   // font styles
-  if (font_style_differs) {
-    if (removed_styles & TAU_ATTR_BOLD)
-      write_in_buffer(cursor, SGR_BOLD_OFF);
-    if (removed_styles & TAU_ATTR_FAINT)
-      write_in_buffer(cursor, SGR_FAINT_OFF);
-    if (removed_styles & TAU_ATTR_ITALIC)
-      write_in_buffer(cursor, SGR_ITALIC_OFF);
-    if (removed_styles & TAU_ATTR_UNDERLINE)
-      write_in_buffer(cursor, SGR_UNDERLINE_OFF);
-    if (removed_styles & TAU_ATTR_BLINK_S)
-      write_in_buffer(cursor, SGR_BLINK_OFF);
-    if (removed_styles & TAU_ATTR_BLINK_F)
-      write_in_buffer(cursor, SGR_BLINK_OFF);
-    if (removed_styles & TAU_ATTR_REVERSE)
-      write_in_buffer(cursor, SGR_REVERSE_OFF);
-    if (removed_styles & TAU_ATTR_CONCEAL)
-      write_in_buffer(cursor, SGR_CONCEAL_OFF);
-    if (removed_styles & TAU_ATTR_STRIKE)
-      write_in_buffer(cursor, SGR_STRIKE_OFF);
-    if (removed_styles & TAU_ATTR_DOUBLE_UNDERLINE)
-      write_in_buffer(cursor, SGR_DOUBLE_UNDERLINE_OFF);
-    if (removed_styles & TAU_ATTR_FRAME)
-      write_in_buffer(cursor, SGR_FRAME_OFF);
-    if (removed_styles & TAU_ATTR_ENCIRCLE)
-      write_in_buffer(cursor, SGR_ENCIRCLE_OFF);
-    if (removed_styles & TAU_ATTR_OVERLINE)
-      write_in_buffer(cursor, SGR_OVERLINE_OFF);
+  uint32_t changed_attrs = new.attrs ^ old.attrs;
+  uint32_t attrs_to_enable = 0;
+  for (size_t i = 0; i < sizeof(attr_groups) / sizeof(attr_groups[0]); i++) {
+    uint32_t group = attr_groups[i].attrs;
+    if (!(changed_attrs & group))
+      continue;
 
-    if (added_styles & TAU_ATTR_BOLD)
-      write_in_buffer(cursor, SGR_BOLD);
-    if (added_styles & TAU_ATTR_FAINT)
-      write_in_buffer(cursor, SGR_FAINT);
-    if (added_styles & TAU_ATTR_ITALIC)
-      write_in_buffer(cursor, SGR_ITALIC);
-    if (added_styles & TAU_ATTR_UNDERLINE)
-      write_in_buffer(cursor, SGR_UNDERLINE);
-    if (added_styles & TAU_ATTR_BLINK_S)
-      write_in_buffer(cursor, SGR_BLINK_SLOW);
-    if (added_styles & TAU_ATTR_BLINK_F)
-      write_in_buffer(cursor, SGR_BLINK_RAPID);
-    if (added_styles & TAU_ATTR_REVERSE)
-      write_in_buffer(cursor, SGR_REVERSE);
-    if (added_styles & TAU_ATTR_CONCEAL)
-      write_in_buffer(cursor, SGR_CONCEAL);
-    if (added_styles & TAU_ATTR_STRIKE)
-      write_in_buffer(cursor, SGR_STRIKE);
-    if (added_styles & TAU_ATTR_DOUBLE_UNDERLINE)
-      write_in_buffer(cursor, SGR_DOUBLE_UNDERLINE);
-    if (added_styles & TAU_ATTR_FRAME)
-      write_in_buffer(cursor, SGR_FRAME);
-    if (added_styles & TAU_ATTR_ENCIRCLE)
-      write_in_buffer(cursor, SGR_ENCIRCLE);
-    if (added_styles & TAU_ATTR_OVERLINE)
-      write_in_buffer(cursor, SGR_OVERLINE);
+    // restart the group from nothing, then enable all that is wanted in it
+    if (old.attrs & group)
+      write_in_buffer(cursor, attr_groups[i].off);
+    attrs_to_enable |= new.attrs & group;
+  }
+  for (size_t i = 0; i < sizeof(attr_sequences) / sizeof(attr_sequences[0]);
+       i++) {
+    if (attrs_to_enable & attr_sequences[i].attr)
+      write_in_buffer(cursor, attr_sequences[i].on);
   }
 
   // colors
-  if (new.has_bg &&new.has_fg) {
+  if (new.has_bg && new.has_fg) {
     write_in_buffer_colors(cursor, new.fg, new.bg);
   } else if (new.has_bg && !new.has_fg) {
     write_in_buffer_bg_color(cursor, new.bg);
@@ -453,11 +448,15 @@ void write_style_in_buffer(tau_writer *cursor, tau_style old, tau_style new) {
   }
 }
 
+static bool colors_differ(tau_rgb a, tau_rgb b) {
+  return a.r != b.r || a.g != b.g || a.b != b.b;
+}
+
+// true only if it is visible: a color that is not enabled does not count
 int styles_differ(struct tau_style a, struct tau_style b) {
-  return a.attrs != b.attrs || a.bg.r != b.bg.r || a.bg.g != b.bg.g ||
-         a.bg.b != b.bg.b || a.fg.r != b.fg.r || a.fg.g != b.fg.g ||
-         a.fg.b != b.fg.b || a.has_fg != b.has_fg || a.has_bg != b.has_bg ||
-         a.is_valid != b.is_valid;
+  return a.attrs != b.attrs || a.has_fg != b.has_fg || a.has_bg != b.has_bg ||
+         (a.has_fg && colors_differ(a.fg, b.fg)) ||
+         (a.has_bg && colors_differ(a.bg, b.bg));
 }
 
 int cells_differ(struct tau_cell a, struct tau_cell b) {
@@ -504,8 +503,11 @@ void tau_draw_full(tau_ctx *ctx) {
   // HOME cursor and clear
   write_in_buffer(&cursor, CURSOR_HOME);
 
+  // start from a known style: cached_style is always the one in the terminal
+  write_in_buffer(&cursor, SGR_RESET);
+  tau_style cached_style = TAU_STYLE_DEFAULT;
+
   // COPY back buffer to output
-  tau_style cached_style = TAU_STYLE_INVALID;
   for (size_t y = 0; y < ctx->nb_rows; y++) {
     for (size_t x = 0; x < ctx->nb_cols; x++) {
       size_t i = y * ctx->nb_cols + x;
@@ -557,6 +559,11 @@ void tau_draw_diff(tau_ctx *ctx) {
   // start sync to reduce flickering
   write_in_buffer(&cursor, SYNC_BEGIN);
 
+  // start from a known style: cached_style is always the one in the terminal
+  // NOTE: moving the cursor keeps the style, so it stays valid between rows
+  write_in_buffer(&cursor, SGR_RESET);
+  tau_style cached_style = TAU_STYLE_DEFAULT;
+
   for (size_t row = 0; row < ctx->nb_rows; row++) {
     int diff_in_line = 0;
     size_t first_index = 0;
@@ -580,8 +587,6 @@ void tau_draw_diff(tau_ctx *ctx) {
 
     if (diff_in_line) {
       write_in_buffer_move(&cursor, row + 1, first_diff_x + 1);
-
-      tau_style cached_style = TAU_STYLE_INVALID;
 
       for (size_t i = first_index; i <= last_index; i++) {
         struct tau_cell cell = ctx->back_buffer[i];

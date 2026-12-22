@@ -13,7 +13,7 @@
 #define MAX_BYTES_PER_CELL 192
 // Per row: cursor move "ESC[row;colH" or new line
 #define MAX_BYTES_PER_ROW 32
-// Per frame: sync begin/end, cursor home and final '\0'
+// Per frame: sync begin/end, cursor home, style reset and final '\0'
 #define MAX_BYTES_PER_FRAME 64
 #define TERM_ASPECT_RATIO 2.0
 #define MAX_INPUT_NB 255

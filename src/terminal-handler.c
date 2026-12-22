@@ -23,8 +23,11 @@ volatile sig_atomic_t tau_g_is_running;
 volatile sig_atomic_t tau_g_redraw_needed = 0;
 
 // what was set before tau_create, to give it back in tau_destroy
-static struct sigaction g_int_action_init;
-static struct sigaction g_term_action_init;
+// SIGHUP is received when the terminal is closed. SIGQUIT (Ctrl-\) is not here
+// on purpose: it stays an emergency stop
+static const int end_signals[] = {SIGINT, SIGTERM, SIGHUP};
+#define NB_END_SIGNALS (sizeof(end_signals) / sizeof(end_signals[0]))
+static struct sigaction g_end_actions_init[NB_END_SIGNALS];
 static struct sigaction g_tstp_action_init;
 
 // enter_terminal and leave_terminal must mirror each other: everything enabled
@@ -127,8 +130,9 @@ void tau_destroy(tau_ctx *ctx) {
   leave_terminal(ctx);
 
   // last: Ctrl-C must not kill the process before the terminal is restored
-  sigaction(SIGINT, &g_int_action_init, NULL);
-  sigaction(SIGTERM, &g_term_action_init, NULL);
+  for (size_t i = 0; i < NB_END_SIGNALS; i++) {
+    sigaction(end_signals[i], &g_end_actions_init[i], NULL);
+  }
 
   g_tau_ctx_nb_open--;
   free_ctx(ctx);
@@ -219,8 +223,14 @@ tau_ctx *tau_create() {
   if (!is_atexit_registered)
     is_atexit_registered = atexit(generic_destroy) == 0;
 
-  set_signal_handler(SIGTERM, handler_sigs_end, &g_term_action_init);
-  set_signal_handler(SIGINT, handler_sigs_end, &g_int_action_init);
+  for (size_t i = 0; i < NB_END_SIGNALS; i++) {
+    set_signal_handler(end_signals[i], handler_sigs_end,
+                       &g_end_actions_init[i]);
+    // started with nohup: closing the terminal must not end the program
+    if (end_signals[i] == SIGHUP &&
+        g_end_actions_init[i].sa_handler == SIG_IGN)
+      sigaction(SIGHUP, &g_end_actions_init[i], NULL);
+  }
   set_signal_handler(SIGTSTP, handler_suspend, &g_tstp_action_init);
   // ignored means that the parent has no job control: nobody could resume us
   if (g_tstp_action_init.sa_handler == SIG_IGN)

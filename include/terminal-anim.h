@@ -57,7 +57,6 @@ typedef struct tau_style {
   bool has_fg;
   bool has_bg;
   uint32_t attrs;
-  bool is_valid;
 } tau_style;
 
 typedef struct {
@@ -102,9 +101,8 @@ typedef struct tau_box {
   tau_box_shadow shadow;
 } tau_box;
 
-#define TAU_STYLE_INVALID ((tau_style){.is_valid = false})
 #define TAU_STYLE_DEFAULT                                                      \
-  ((tau_style){.is_valid = true, .has_fg = false, .has_bg = false, .attrs = 0})
+  ((tau_style){.has_fg = false, .has_bg = false, .attrs = 0})
 
 tau_ctx *tau_create(void);
 void tau_destroy(tau_ctx *ctx);
